@@ -244,9 +244,10 @@ class AniListClient:
             return []
 
         # Use MediaListCollection to get the authenticated user's list
+        # When userId is omitted, it defaults to the authenticated user
         query = """
         query ($status: MediaListStatus) {
-            MediaListCollection(userId: null, type: ANIME, status: $status) {
+            MediaListCollection(type: ANIME, status: $status) {
                 lists {
                     entries {
                         id
