@@ -199,6 +199,9 @@ def _display_menu(options: list[str], title: str = "") -> Optional[str]:
             # Handle input
             key = stdscr.getch()
 
+            if key == 27:  # ESC key
+                return None
+
             if key == curses.KEY_UP:
                 # Move up, skip separators
                 current_option = (current_option - 1) % len(options)
