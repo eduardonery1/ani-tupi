@@ -371,14 +371,24 @@ class AniListClient:
     def format_title(self, title_obj: dict) -> str:
         """
         Format title object to single string
-        Prefers: romaji > english > native
+        Shows romaji + english when both available
         """
-        if title_obj.get("romaji"):
-            return title_obj["romaji"]
-        elif title_obj.get("english"):
-            return title_obj["english"]
+        romaji = title_obj.get("romaji")
+        english = title_obj.get("english")
+        native = title_obj.get("native")
+
+        # If both romaji and english exist and are different
+        if romaji and english and romaji != english:
+            return f"{romaji} / {english}"
+        # If only romaji
+        elif romaji:
+            return romaji
+        # If only english
+        elif english:
+            return english
+        # Fallback to native
         else:
-            return title_obj.get("native", "Unknown")
+            return native or "Unknown"
 
 
 # Global client instance
