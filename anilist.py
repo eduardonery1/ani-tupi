@@ -50,11 +50,16 @@ class AniListClient:
 
     def authenticate(self):
         """
-        OAuth authentication flow
-        Opens browser for user to authorize, then waits for token
+        OAuth authentication flow using implicit grant
+        Opens browser for user to authorize, token appears in URL fragment
         """
-        # Generate auth URL
-        auth_url = f"{ANILIST_AUTH_URL}?client_id={CLIENT_ID}&response_type=token"
+        # Generate auth URL - use anilist.co as redirect (it shows the token)
+        auth_url = (
+            f"{ANILIST_AUTH_URL}"
+            f"?client_id={CLIENT_ID}"
+            f"&redirect_uri=https://anilist.co/api/v2/oauth/pin"
+            f"&response_type=token"
+        )
 
         print("🔐 Autenticação AniList")
         print("=" * 50)
@@ -64,13 +69,29 @@ class AniListClient:
         # Open browser
         webbrowser.open(auth_url)
 
-        print("2. Após autorizar, você será redirecionado para:")
-        print("   https://anilist.co/api/v2/oauth/pin?access_token=...")
-        print("\n3. Copie APENAS o access_token da URL")
-        print("   (a parte depois de 'access_token=' e antes de '&')\n")
+        print("2. Após clicar em 'Authorize':")
+        print("   - Você verá uma página com seu access token")
+        print("   - OU o token aparecerá na barra de endereço após o '#'")
+        print("   - Exemplo: https://anilist.co/api/v2/oauth/pin#access_token=...")
+        print("\n3. Copie APENAS o token (a sequência longa de caracteres)")
+        print("   - Não copie '#access_token=' nem '&token_type=...'")
+        print("   - Copie apenas a parte do meio\n")
 
         # Get token from user
-        token = input("Cole o access_token aqui: ").strip()
+        token_input = input("Cole o access_token aqui: ").strip()
+
+        # Clean token (remove common mistakes)
+        token = token_input
+        if "access_token=" in token:
+            # User copied the whole fragment
+            token = token.split("access_token=")[1].split("&")[0]
+        elif "#" in token:
+            # User copied URL with fragment
+            token = token.split("#")[1].split("&")[0]
+            if "access_token=" in token:
+                token = token.split("access_token=")[1]
+
+        token = token.strip()
 
         if not token:
             print("❌ Token vazio. Autenticação cancelada.")
@@ -84,6 +105,7 @@ class AniListClient:
             return True
         else:
             print("❌ Token inválido. Tente novamente.")
+            print("   Certifique-se de copiar apenas o token, sem prefixos.")
             return False
 
     def _validate_token(self, token: str) -> bool:
