@@ -97,7 +97,7 @@ def _show_anime_list(list_type: str) -> Optional[tuple[str, int]]:
 
     # Format options
     options = []
-    anime_map = {}  # option -> (title, id, progress, episodes)
+    anime_map = {}  # option -> (display_title, search_title, id, progress, episodes)
 
     for item in anime_list:
         # Handle different response formats
@@ -108,16 +108,20 @@ def _show_anime_list(list_type: str) -> Optional[tuple[str, int]]:
             media = item
             progress = 0
 
-        # Format title
-        anime_title = anilist_client.format_title(media["title"])
+        # Format title for display (bilingual)
+        display_title = anilist_client.format_title(media["title"])
+
+        # Get romaji for searching (scrapers use romaji/portuguese)
+        search_title = media["title"].get("romaji") or media["title"].get("english") or display_title
+
         anime_id = media["id"]
         episodes = media.get("episodes") or "?"
 
         # Build display string
         if progress > 0:
-            display = f"{anime_title} ({progress}/{episodes})"
+            display = f"{display_title} ({progress}/{episodes})"
         else:
-            display = f"{anime_title} ({episodes} eps)"
+            display = f"{display_title} ({episodes} eps)"
 
         # Add score if available
         score = media.get("averageScore")
@@ -125,7 +129,7 @@ def _show_anime_list(list_type: str) -> Optional[tuple[str, int]]:
             display += f" ⭐{score}%"
 
         options.append(display)
-        anime_map[display] = (anime_title, anime_id, progress, episodes)
+        anime_map[display] = (display_title, search_title, anime_id, progress, episodes)
 
     # Show menu
     selection = _display_menu(options, title)
@@ -134,8 +138,9 @@ def _show_anime_list(list_type: str) -> Optional[tuple[str, int]]:
         return anilist_main_menu()
 
     # Return selected anime info
-    anime_title, anime_id, progress, episodes = anime_map[selection]
-    return (anime_title, anime_id)
+    # Returns: (display_title, search_title, anilist_id)
+    display_title, search_title, anime_id, progress, episodes = anime_map[selection]
+    return (search_title, anime_id)  # Use search_title (romaji) for scraper search
 
 
 def _display_menu(options: list[str], title: str = "") -> Optional[str]:
