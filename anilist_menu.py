@@ -184,8 +184,15 @@ def _display_menu(options: list[str], title: str = "") -> Optional[str]:
                 title_text = f" {title} "
                 stdscr.addstr(0, (screen_width - len(title_text)) // 2, title_text, curses.color_pair(2) | curses.A_BOLD)
 
+            # Display navigation hints at bottom
+            hints = "↑↓: Navegar | Enter: Selecionar | ESC: Voltar"
+            try:
+                stdscr.addstr(screen_height - 1, (screen_width - len(hints)) // 2, hints, curses.color_pair(2) | curses.A_DIM)
+            except:
+                pass  # Ignore if terminal too small
+
             # Calculate viewport
-            display_height = screen_height - 2
+            display_height = screen_height - 3  # Reserve space for hints
             end_index = min(start_index + display_height, len(options))
             visible_options = options[start_index:end_index]
 
