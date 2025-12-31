@@ -122,6 +122,35 @@ manga-tupi
 ani-tupi --help
 ```
 
+### Integração AniList
+
+Sincronize seu progresso com [AniList.co](https://anilist.co) automaticamente!
+
+```bash
+# Fazer login no AniList
+ani-tupi anilist auth
+
+# Navegar listas do AniList
+ani-tupi anilist
+
+# Ou apenas (menu é o padrão)
+ani-tupi anilist menu
+```
+
+**Features:**
+- 📈 **Trending**: Veja os animes mais populares do momento
+- 📺 **Watching**: Continue de onde parou (se logado)
+- 📋 **Planning**: Animes que você planeja assistir
+- ✅ **Completed**: Histórico de animes completos
+- ⏸️ **Paused** / ❌ **Dropped** / 🔁 **Rewatching**: Todas as suas listas
+- 🔄 **Sincronização automática**: Progresso atualiza no AniList após assistir cada episódio
+
+**Como funciona:**
+1. Faça login uma vez com `ani-tupi anilist auth`
+2. Use `ani-tupi anilist` para navegar suas listas
+3. Selecione um anime → ani-tupi busca nos scrapers
+4. Assista normalmente → progresso sincroniza automaticamente!
+
 ### Modo Desenvolvimento
 
 Se está desenvolvendo (sem instalação global):
