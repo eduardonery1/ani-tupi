@@ -231,7 +231,7 @@ class AniListClient:
 
     def get_user_list(self, status: str, page: int = 1, per_page: int = 50) -> list[dict]:
         """
-        Get user's anime list by status
+        Get authenticated user's anime list by status
 
         Args:
             status: CURRENT, PLANNING, COMPLETED, DROPPED, PAUSED, REPEATING
@@ -243,36 +243,45 @@ class AniListClient:
         if not self.is_authenticated():
             return []
 
+        # Use MediaListCollection to get the authenticated user's list
         query = """
-        query ($status: MediaListStatus, $page: Int, $perPage: Int) {
-            Page(page: $page, perPage: $perPage) {
-                mediaList(status: $status, type: ANIME) {
-                    id
-                    progress
-                    media {
+        query ($status: MediaListStatus) {
+            MediaListCollection(userId: null, type: ANIME, status: $status) {
+                lists {
+                    entries {
                         id
-                        title {
-                            romaji
-                            english
-                            native
+                        progress
+                        media {
+                            id
+                            title {
+                                romaji
+                                english
+                                native
+                            }
+                            episodes
+                            coverImage {
+                                medium
+                            }
+                            averageScore
+                            seasonYear
                         }
-                        episodes
-                        coverImage {
-                            medium
-                        }
-                        averageScore
-                        seasonYear
                     }
                 }
             }
         }
         """
 
-        variables = {"status": status, "page": page, "perPage": per_page}
+        variables = {"status": status}
 
         try:
             result = self._query(query, variables)
-            return result["Page"]["mediaList"] if result else []
+            if result and "MediaListCollection" in result:
+                # Flatten the lists structure
+                entries = []
+                for list_group in result["MediaListCollection"]["lists"]:
+                    entries.extend(list_group["entries"])
+                return entries
+            return []
         except Exception as e:
             print(f"Erro ao buscar lista {status}: {e}")
             return []
