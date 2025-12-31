@@ -5,8 +5,14 @@ Curses-based menu for browsing AniList trending and user lists
 
 import curses
 import sys
+import json
 from typing import Optional
+from pathlib import Path
+from os import name as os_name
 from anilist import anilist_client
+
+# History file path (same as main.py)
+HISTORY_PATH = Path.home().as_posix() + "/.local/state/ani-tupi/" if os_name != 'nt' else "C:\\Program Files\\ani-tupi\\"
 
 
 def anilist_main_menu() -> Optional[tuple[str, int]]:
@@ -21,7 +27,7 @@ def anilist_main_menu() -> Optional[tuple[str, int]]:
     is_logged_in = anilist_client.is_authenticated()
 
     # Build menu options
-    menu_options = ["📈 Trending"]
+    menu_options = ["📈 Trending", "📅 Recentes (Local)"]
 
     if is_logged_in:
         # Get user info
@@ -50,6 +56,8 @@ def anilist_main_menu() -> Optional[tuple[str, int]]:
     # Handle selection
     if selection == "📈 Trending":
         return _show_anime_list("trending")
+    elif selection == "📅 Recentes (Local)":
+        return _show_recent_history()
     elif selection == "📺 Watching":
         return _show_anime_list("CURRENT")
     elif selection == "📋 Planning":
@@ -234,6 +242,80 @@ def _display_menu(options: list[str], title: str = "") -> Optional[str]:
         return curses.wrapper(_menu_impl)
     except KeyboardInterrupt:
         return None
+
+
+def _show_recent_history() -> Optional[tuple[str, int]]:
+    """
+    Show recently watched anime from local history
+
+    Returns:
+        Tuple of (anime_title, anilist_id) if selected
+        None if no history or user goes back
+    """
+    history_file = HISTORY_PATH + "history.json"
+
+    try:
+        with open(history_file, "r") as f:
+            history = json.load(f)
+    except FileNotFoundError:
+        print("\n❌ Nenhum histórico encontrado.")
+        print("Assista alguns animes primeiro!")
+        input("\nPressione Enter para voltar...")
+        return anilist_main_menu()
+    except Exception as e:
+        print(f"\n❌ Erro ao ler histórico: {e}")
+        input("\nPressione Enter para voltar...")
+        return anilist_main_menu()
+
+    if not history:
+        print("\n❌ Histórico vazio.")
+        input("\nPressione Enter para voltar...")
+        return anilist_main_menu()
+
+    # Sort by timestamp (most recent first)
+    sorted_history = sorted(
+        history.items(),
+        key=lambda x: x[1][0],  # timestamp is first element
+        reverse=True
+    )
+
+    # Build menu options
+    options = []
+    anime_map = {}
+
+    for anime_name, (timestamp, episode_idx) in sorted_history[:20]:  # Show last 20
+        episode_num = episode_idx + 1
+        display = f"{anime_name} (Ep {episode_num})"
+        options.append(display)
+        anime_map[display] = anime_name
+
+    # Show menu
+    selection = _display_menu(options, "Animes Recentes (Local)")
+
+    if selection is None:
+        return anilist_main_menu()
+
+    anime_name = anime_map[selection]
+
+    # Search this anime on AniList to get the ID
+    print(f"\n🔍 Buscando '{anime_name}' no AniList...")
+    search_results = anilist_client.search_anime(anime_name)
+
+    if not search_results:
+        print(f"\n❌ '{anime_name}' não encontrado no AniList.")
+        print("Continuando sem sincronização...")
+        input("\nPressione Enter para continuar...")
+        # Return with None as anilist_id (will skip sync)
+        return (anime_name, None)
+
+    # If multiple results, use first match
+    best_match = search_results[0]
+    anime_id = best_match["id"]
+    anilist_title = anilist_client.format_title(best_match["title"])
+
+    print(f"✅ Encontrado: {anilist_title} (ID: {anime_id})")
+
+    return (anime_name, anime_id)
 
 
 def authenticate_flow():

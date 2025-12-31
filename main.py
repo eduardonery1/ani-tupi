@@ -56,8 +56,8 @@ def anilist_anime_flow(anime_title: str, anilist_id: int, args):
         play_video(player_url, args.debug)
         save_history(selected_anime, episode_idx)
 
-        # Update AniList progress
-        if anilist_client.is_authenticated():
+        # Update AniList progress (only if we have anilist_id)
+        if anilist_client.is_authenticated() and anilist_id:
             success = anilist_client.update_progress(anilist_id, episode)
             if success:
                 print(f"✅ AniList atualizado: episódio {episode}")
