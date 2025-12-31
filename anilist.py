@@ -26,23 +26,28 @@ class AniListClient:
 
     def __init__(self):
         self.token = self._load_token()
+        self.user_id = None  # Will be set after authentication
 
     def _load_token(self) -> Optional[str]:
-        """Load access token from file"""
+        """Load access token and user_id from file"""
         if not TOKEN_FILE.exists():
             return None
         try:
             with open(TOKEN_FILE, "r") as f:
                 data = json.load(f)
+                self.user_id = data.get("user_id")  # Load user_id if exists
                 return data.get("access_token")
         except Exception:
             return None
 
-    def _save_token(self, token: str):
-        """Save access token to file"""
+    def _save_token(self, token: str, user_id: int = None):
+        """Save access token and user_id to file"""
         TOKEN_FILE.parent.mkdir(parents=True, exist_ok=True)
+        data = {"access_token": token}
+        if user_id:
+            data["user_id"] = user_id
         with open(TOKEN_FILE, "w") as f:
-            json.dump({"access_token": token}, f)
+            json.dump(data, f)
 
     def is_authenticated(self) -> bool:
         """Check if user has valid token"""
@@ -86,14 +91,15 @@ class AniListClient:
         # Validate token
         print("\n🔍 Validando token...")
         if self._validate_token(token):
-            self._save_token(token)
             self.token = token
 
             # Get and display user info
             user_info = self.get_viewer_info()
             if user_info:
+                self.user_id = user_info['id']  # Save user ID for queries
+                self._save_token(token, self.user_id)  # Save both token and user_id
                 print(f"\n✅ Autenticação bem-sucedida!")
-                print(f"👤 Logado como: {user_info['name']}")
+                print(f"👤 Logado como: {user_info['name']} (ID: {self.user_id})")
                 print(f"\n💾 Token salvo em: {TOKEN_FILE}")
             return True
         else:
@@ -243,11 +249,18 @@ class AniListClient:
         if not self.is_authenticated():
             return []
 
-        # Use MediaListCollection to get the authenticated user's list
-        # When userId is omitted, it defaults to the authenticated user
+        # Ensure we have user_id
+        if not self.user_id:
+            user_info = self.get_viewer_info()
+            if user_info:
+                self.user_id = user_info['id']
+            else:
+                return []
+
+        # Use MediaListCollection with explicit userId
         query = """
-        query ($status: MediaListStatus) {
-            MediaListCollection(type: ANIME, status: $status) {
+        query ($userId: Int, $status: MediaListStatus) {
+            MediaListCollection(userId: $userId, type: ANIME, status: $status) {
                 lists {
                     entries {
                         id
@@ -272,7 +285,7 @@ class AniListClient:
         }
         """
 
-        variables = {"status": status}
+        variables = {"userId": self.user_id, "status": status}
 
         try:
             result = self._query(query, variables)
