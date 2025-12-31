@@ -50,62 +50,56 @@ class AniListClient:
 
     def authenticate(self):
         """
-        OAuth authentication flow using implicit grant
-        Opens browser for user to authorize, token appears in URL fragment
+        Authentication using Personal Access Token
+        Simpler and more reliable than OAuth for CLI apps
         """
-        # Generate auth URL - use anilist.co as redirect (it shows the token)
-        auth_url = (
-            f"{ANILIST_AUTH_URL}"
-            f"?client_id={CLIENT_ID}"
-            f"&redirect_uri=https://anilist.co/api/v2/oauth/pin"
-            f"&response_type=token"
-        )
+        settings_url = "https://anilist.co/settings/developer"
 
-        print("🔐 Autenticação AniList")
-        print("=" * 50)
-        print("\n1. Abrindo navegador para autenticação...")
-        print(f"\nSe não abrir automaticamente, acesse:\n{auth_url}\n")
+        print("🔐 Autenticação AniList - Personal Access Token")
+        print("=" * 60)
+        print("\nEste método é simples e seguro (mesmo usado pelo GitHub CLI)")
+        print("\n📝 Passo a passo:")
+        print("\n1. Acesse suas configurações do AniList:")
+        print(f"   {settings_url}")
+        print("\n2. Na seção 'Account Settings', clique em 'Developer'")
+        print("\n3. Role até 'Personal Access Tokens'")
+        print("\n4. Clique em 'Create New Token'")
+        print("   - Name: ani-tupi (ou qualquer nome)")
+        print("   - Não precisa marcar nenhum scope extra")
+        print("\n5. Clique em 'Generate Token'")
+        print("\n6. Copie o token gerado (aparece uma vez só!)")
+        print("\n" + "=" * 60)
 
-        # Open browser
-        webbrowser.open(auth_url)
+        # Ask if user wants to open browser
+        open_browser = input("\nAbrir navegador nas configurações? (S/n): ").strip().lower()
+        if open_browser != 'n':
+            webbrowser.open(settings_url)
+            print("\n✅ Navegador aberto! Siga os passos acima.")
 
-        print("2. Após clicar em 'Authorize':")
-        print("   - Você verá uma página com seu access token")
-        print("   - OU o token aparecerá na barra de endereço após o '#'")
-        print("   - Exemplo: https://anilist.co/api/v2/oauth/pin#access_token=...")
-        print("\n3. Copie APENAS o token (a sequência longa de caracteres)")
-        print("   - Não copie '#access_token=' nem '&token_type=...'")
-        print("   - Copie apenas a parte do meio\n")
-
-        # Get token from user
-        token_input = input("Cole o access_token aqui: ").strip()
-
-        # Clean token (remove common mistakes)
-        token = token_input
-        if "access_token=" in token:
-            # User copied the whole fragment
-            token = token.split("access_token=")[1].split("&")[0]
-        elif "#" in token:
-            # User copied URL with fragment
-            token = token.split("#")[1].split("&")[0]
-            if "access_token=" in token:
-                token = token.split("access_token=")[1]
-
-        token = token.strip()
+        print("\n" + "=" * 60)
+        token = input("\nCole seu Personal Access Token aqui: ").strip()
 
         if not token:
             print("❌ Token vazio. Autenticação cancelada.")
             return False
 
         # Validate token by fetching user info
+        print("\n🔍 Validando token...")
         if self._validate_token(token):
             self._save_token(token)
             self.token = token
-            print("✅ Autenticação bem-sucedida!")
+
+            # Get and display user info
+            user_info = self.get_viewer_info()
+            if user_info:
+                print(f"\n✅ Autenticação bem-sucedida!")
+                print(f"👤 Logado como: {user_info['name']}")
+                print(f"\n💾 Token salvo em: {TOKEN_FILE}")
+                print("   (não precisa fazer login novamente)")
             return True
         else:
-            print("❌ Token inválido. Tente novamente.")
-            print("   Certifique-se de copiar apenas o token, sem prefixos.")
+            print("\n❌ Token inválido. Verifique se copiou corretamente.")
+            print("   O token deve começar com 'eyJ...' e ser bem longo")
             return False
 
     def _validate_token(self, token: str) -> bool:
