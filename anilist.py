@@ -15,7 +15,7 @@ ANILIST_AUTH_URL = "https://anilist.co/api/v2/oauth/authorize"
 ANILIST_TOKEN_URL = "https://anilist.co/api/v2/oauth/token"
 
 # OAuth Config (using implicit grant - no client secret needed)
-CLIENT_ID = 21576  # Public client ID for ani-tupi
+CLIENT_ID = 20148  # Public client ID (same as viu-media/viu)
 
 # Token storage
 TOKEN_FILE = Path.home() / ".local/state/ani-tupi/anilist_token.json"
@@ -50,40 +50,40 @@ class AniListClient:
 
     def authenticate(self):
         """
-        Authentication using Personal Access Token
-        Simpler and more reliable than OAuth for CLI apps
+        OAuth authentication flow (same method as viu-media/viu)
+        Opens browser for authorization, user copies token from URL
         """
-        settings_url = "https://anilist.co/settings/developer"
+        # Build OAuth URL
+        auth_url = f"{ANILIST_AUTH_URL}?client_id={CLIENT_ID}&response_type=token"
 
-        print("🔐 Autenticação AniList - Personal Access Token")
+        print("🔐 Autenticação AniList")
         print("=" * 60)
-        print("\nEste método é simples e seguro (mesmo usado pelo GitHub CLI)")
-        print("\n📝 Passo a passo:")
-        print("\n1. Acesse suas configurações do AniList:")
-        print(f"   {settings_url}")
-        print("\n2. Na seção 'Account Settings', clique em 'Developer'")
-        print("\n3. Role até 'Personal Access Tokens'")
-        print("\n4. Clique em 'Create New Token'")
-        print("   - Name: ani-tupi (ou qualquer nome)")
-        print("   - Não precisa marcar nenhum scope extra")
-        print("\n5. Clique em 'Generate Token'")
-        print("\n6. Copie o token gerado (aparece uma vez só!)")
+        print("\n1. Abrindo navegador para autenticação...")
+        print("\n   Se não abrir automaticamente, acesse:")
+        print(f"   {auth_url}")
+
+        # Open browser
+        webbrowser.open(auth_url, new=2)
+
+        print("\n2. Clique em 'Authorize' no navegador")
+        print("\n3. Após autorizar, você será redirecionado.")
+        print("   Copie o token da barra de endereço.")
+        print("\n   O token está DEPOIS do '#access_token=' na URL")
+        print("   Exemplo: .../#access_token=SEU_TOKEN_AQUI&token_type=...")
+        print("\n   Copie apenas a parte do token (entre = e &)")
         print("\n" + "=" * 60)
 
-        # Ask if user wants to open browser
-        open_browser = input("\nAbrir navegador nas configurações? (S/n): ").strip().lower()
-        if open_browser != 'n':
-            webbrowser.open(settings_url)
-            print("\n✅ Navegador aberto! Siga os passos acima.")
+        # Get token from user
+        token_input = input("\nCole o token aqui: ").strip()
 
-        print("\n" + "=" * 60)
-        token = input("\nCole seu Personal Access Token aqui: ").strip()
+        # Parse token from URL if needed (same as viu does)
+        token = self._parse_token(token_input)
 
         if not token:
             print("❌ Token vazio. Autenticação cancelada.")
             return False
 
-        # Validate token by fetching user info
+        # Validate token
         print("\n🔍 Validando token...")
         if self._validate_token(token):
             self._save_token(token)
@@ -95,12 +95,30 @@ class AniListClient:
                 print(f"\n✅ Autenticação bem-sucedida!")
                 print(f"👤 Logado como: {user_info['name']}")
                 print(f"\n💾 Token salvo em: {TOKEN_FILE}")
-                print("   (não precisa fazer login novamente)")
             return True
         else:
-            print("\n❌ Token inválido. Verifique se copiou corretamente.")
-            print("   O token deve começar com 'eyJ...' e ser bem longo")
+            print("\n❌ Token inválido.")
+            print("   Certifique-se de copiar apenas o token da URL.")
             return False
+
+    def _parse_token(self, token_input: str) -> str:
+        """
+        Parse token from user input
+        Handles: raw token, URL with fragment, or access_token= prefix
+        """
+        token = token_input.strip()
+
+        # If user pasted full URL with fragment
+        if "#access_token=" in token:
+            token = token.split("#access_token=")[1].split("&")[0]
+        # If user pasted just the fragment part
+        elif "access_token=" in token:
+            token = token.split("access_token=")[1].split("&")[0]
+        # If user pasted URL-encoded version
+        elif "%23access_token=" in token:
+            token = token.split("%23access_token=")[1].split("&")[0]
+
+        return token.strip()
 
     def _validate_token(self, token: str) -> bool:
         """Validate token by fetching viewer info"""
